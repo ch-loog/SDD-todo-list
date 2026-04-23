@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>待辦事項清單</title>
+  <style>
+    /* Basic reset */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: "Haas", -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: #ffffff;
+      color: #181d26;
+      padding: 32px 20px;
+      letter-spacing: 0.12px;
+    }
+
+    #app {
+      width: min(760px, 100%);
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e0e2e6;
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: rgba(0, 0, 0, 0.32) 0px 0px 1px,
+                  rgba(0, 0, 0, 0.08) 0px 0px 2px,
+                  rgba(45, 127, 249, 0.28) 0px 1px 3px,
+                  rgba(0, 0, 0, 0.06) 0px 0px 0px 0.5px inset;
+    }
+
+    h1 {
+      margin-bottom: 18px;
+      font-family: "Haas Groot Disp", "Haas", -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      font-size: clamp(2rem, 4vw, 2.5rem);
+      font-weight: 500;
+      line-height: 1.2;
+      letter-spacing: 0.08px;
+      color: #181d26;
+    }
+
+    /* Todo list */
+    #todo-list { list-style: none; margin-top: 16px; display: grid; gap: 10px; }
+    #todo-list li {
+      padding: 12px 14px;
+      border: 1px solid #e0e2e6;
+      border-radius: 16px;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    #todo-list li:hover {
+      border-color: #cfd8e6;
+      box-shadow: rgba(15, 48, 106, 0.05) 0px 0px 20px;
+    }
+
+    /* 已完成項目：刪除線 + 淡色文字 */
+    #todo-list li.done span {
+      text-decoration: line-through;
+      color: rgba(4, 14, 32, 0.55);
+    }
+
+    /* span 佔滿剩餘空間，讓刪除按鈕靠右 */
+    #todo-list li span {
+      flex: 1;
+      font-size: 16px;
+      line-height: 1.3;
+      letter-spacing: 0.08px;
+      color: #181d26;
+    }
+
+    #todo-list li input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #1b61c9;
+      cursor: pointer;
+    }
+
+    /* 刪除按鈕：低調灰字，hover 變紅 */
+    #todo-list li .delete-btn {
+      padding: 6px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      background: #ffffff;
+      color: rgba(7, 12, 20, 0.82);
+      border: 1px solid #d5dbe6;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+    }
+    #todo-list li .delete-btn:hover {
+      color: #ab2c2c;
+      border-color: #c95a5a;
+      background-color: #fff8f8;
+    }
+    #todo-list li .delete-btn:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(201, 90, 90, 0.18);
+    }
+
+    /* Add-todo form */
+    #todo-form { margin: 16px 0 0; }
+    .form-row { display: flex; gap: 8px; }
+    .form-row input[type="text"] {
+      flex: 1;
+      padding: 11px 14px;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.3;
+      border: 1px solid #d6dbe4;
+      border-radius: 12px;
+      color: #181d26;
+      background: #ffffff;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .form-row input[type="text"]::placeholder { color: rgba(4, 14, 32, 0.69); }
+    .form-row input[type="text"]:focus {
+      outline: none;
+      border-color: #1b61c9;
+      box-shadow: 0 0 0 3px rgba(27, 97, 201, 0.18);
+    }
+    .form-row button {
+      padding: 11px 22px;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.25;
+      letter-spacing: 0.08px;
+      background: #1b61c9;
+      color: #ffffff;
+      border: 1px solid #1b61c9;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .form-row button:hover {
+      background: #1859b8;
+      border-color: #1859b8;
+    }
+    .form-row button:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(27, 97, 201, 0.24);
+    }
+
+    .empty {
+      color: rgba(4, 14, 32, 0.69);
+      padding: 24px 12px;
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.35;
+      letter-spacing: 0.12px;
+      border-style: dashed;
+    }
+
+    /* 完成摘要：低調灰字、靠右、空字串時自然不占版面 */
+    #todo-summary {
+      margin-top: 10px;
+      color: rgba(4, 14, 32, 0.69);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.3;
+      text-align: right;
+      letter-spacing: 0.1px;
+    }
+    #todo-summary:empty { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <h1>TaskGrid</h1>
+
+    <form id="todo-form">
+      <div class="form-row">
+        <input type="text" id="new-todo-input" placeholder="輸入待辦事項...">
+        <button type="submit">新增</button>
+      </div>
+    </form>
+
+    <ul id="todo-list"></ul>
+    <p id="todo-summary"></p>
+  </div>
+
+  <script>
+    const generateId = (function () {
+      let counter = 0;
+      return function () {
+        counter += 1;
+        return counter;
+      };
+    })();
+
+    class TodoApp {
+      constructor(rootSelector) {
+        this.root = document.querySelector(rootSelector);
+        if (!this.root) return;        // root 不存在就不初始化，後面可放心存取子元素
+
+        this.listEl = this.root.querySelector('#todo-list');
+        this.inputEl = this.root.querySelector('#new-todo-input');
+        this.formEl = this.root.querySelector('#todo-form');
+        this.summaryEl = this.root.querySelector('#todo-summary');
+
+        // 預設資料 — 每個項目都有 id（用 generateId 產生唯一值）和 done（預設 false 表示未完成）
+        this.todos = [
+          { id: generateId(), label: '買牛奶', done: false },
+          { id: generateId(), label: '寫報告', done: false },
+          { id: generateId(), label: '散步 30 分鐘', done: false }
+        ];
+
+        // 綁定表單 submit 事件（含 e.preventDefault() 與空白輸入檢查）
+        this.formEl.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const value = this.inputEl.value.trim();
+          if (!value) return;
+          this.addTodo(value);
+        });
+
+        // 事件委派（Event Delegation）— 監聽 checkbox 的 change 事件
+        this.listEl.addEventListener('change', (e) => {
+          // e.target 是實際被互動的元素；只處理 checkbox 類型
+          if (e.target.type !== 'checkbox') return;
+          // data-id 是字串，轉成數字才能和資料陣列裡的 id 比對
+          const id = Number(e.target.dataset.id);
+          this.toggleDone(id);
+        });
+
+        // click 事件委派 — 處理刪除按鈕
+        // 同樣的父層 <ul>，只是改聽 click；用 class 判斷是不是刪除按鈕
+        this.listEl.addEventListener('click', (e) => {
+          if (!e.target.classList.contains('delete-btn')) return;
+          const id = Number(e.target.dataset.id);
+          this.deleteTodo(id);
+        });
+      }
+
+      // 新增一筆待辦事項到陣列，然後重新渲染畫面
+      // done 預設 false，表示剛新增的項目都是未完成狀態
+      addTodo(label) {
+        const todo = { id: generateId(), label, done: false };
+        this.todos.push(todo);
+        this.inputEl.value = '';
+        this.render();
+      }
+
+      // 切換指定 id 的待辦事項完成狀態
+      // 用 find 找到資料，直接翻轉 done（true ↔ false），再重新渲染
+      toggleDone(id) {
+        const todo = this.todos.find(t => t.id === id);
+        if (!todo) return;          // 找不到就什麼都不做（防呆）
+        todo.done = !todo.done;     // 翻轉布林值
+        this.render();
+      }
+
+      // 刪除指定 id 的待辦事項
+      deleteTodo(id) {
+        const index = this.todos.findIndex(t => t.id === id);
+        if (index === -1) return;   // 找不到就什麼都不做（防呆）
+        this.todos.splice(index, 1);
+        this.render();
+      }
+
+      // 使用 createElement + textContent 建立每個 <li>
+      render() {
+        if (!this.root) return;      // constructor 若因缺 root 而提早返回，此處也要跳過
+        // 清空現有項目
+        this.listEl.innerHTML = '';
+
+        if (this.todos.length === 0) {
+          const li = document.createElement('li');
+          li.className = 'empty';
+          li.textContent = '目前沒有待辦事項，從上方新增第一項工作。';
+          this.listEl.appendChild(li);
+          // 空清單不顯示摘要（避免「0 / 0 已完成」這種無意義資訊）
+          this.summaryEl.textContent = '';
+          return;
+        }
+
+        this.todos.forEach(todo => {
+          const li = document.createElement('li');
+
+          // 建立 checkbox — 透過 data-id 讓事件委派能辨識是哪個項目被點
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = todo.done;          // 依資料決定是否勾選
+          checkbox.dataset.id = todo.id;         // 記錄項目 id，供 change 事件讀取
+
+          // 建立顯示文字的 span（用 textContent 防 XSS）
+          const labelSpan = document.createElement('span');
+          labelSpan.textContent = todo.label;
+
+          // 建立刪除按鈕 — 使用 class 讓事件委派能辨識，data-id 記錄該筆項目
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.className = 'delete-btn';
+          deleteBtn.dataset.id = todo.id;
+          deleteBtn.textContent = '刪除';
+
+          // 已完成的項目加上 done class，由 CSS 套用刪除線樣式
+          if (todo.done) li.classList.add('done');
+
+          li.appendChild(checkbox);
+          li.appendChild(labelSpan);
+          li.appendChild(deleteBtn);
+          this.listEl.appendChild(li);
+        });
+
+        // filter：回傳一個「只含符合條件項目」的新陣列，不動原陣列。
+        const doneCount = this.todos.filter(t => t.done).length;
+        this.summaryEl.textContent = `${doneCount} / ${this.todos.length} 已完成`;
+      }
+    }
+
+    // 初始化掛載於全域，供未來測試與開發使用
+    window.app = new TodoApp('#app');
+    window.app.render();
+  </script>
+</body>
+</html>
+    
